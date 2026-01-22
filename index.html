@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Maxdition</title>
+  <style>
+    :root{
+      --brand-red: #F70203;
+      --muted: #a9b0bb;
+      --border: rgba(255,255,255,.10);
+      --bg: #0f1115;
+      --text: #e9ecf1;
+    }
+
+    *{ box-sizing: border-box; }
+    html, body { height: 100%; }
+    body{
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(900px 500px at 10% -10%, rgba(247,2,3,.22), transparent 60%),
+        radial-gradient(700px 450px at 100% 0%, rgba(255,255,255,.06), transparent 50%),
+        linear-gradient(180deg, #0b0d12, var(--bg));
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+        Arial, "Noto Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
+      /* ✅ 全屏无滚动：页面禁止滚动 */
+      overflow: hidden;
+    }
+
+    /* 用 Grid 把页面分成：Header + Main（占满剩余） */
+    .page{
+      height: 100%;
+      display: grid;
+      grid-template-rows: 64px 1fr;
+    }
+
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15,17,21,.72);
+      backdrop-filter: blur(10px);
+    }
+
+    .brand{
+      display:flex;
+      align-items:center;
+      gap: 12px;
+      min-width: 220px;
+    }
+    .brand img{
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      object-fit: contain;
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+      padding: 6px;
+    }
+    .brand .name{
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      font-size: 15px;
+      line-height: 1.1;
+    }
+    .brand .tag{
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.1;
+    }
+
+    .right{
+      display:flex;
+      gap: 10px;
+      align-items:center;
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .dot{
+      width: 8px; height: 8px; border-radius: 999px;
+      background: var(--brand-red);
+      box-shadow: 0 0 0 6px rgba(247,2,3,.12);
+      display:inline-block;
+      margin-right: 8px;
+    }
+
+    main{
+      /* ✅ main 占满剩余高度 */
+      min-height: 0;
+      padding: 14px;
+    }
+
+    .shell{
+      height: 100%;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden; /* ✅ 内容不外溢 */
+      background: rgba(0,0,0,.18);
+    }
+
+    /* ✅ 给 SDK 容器明确高度：100% 填满壳 */
+    #app{
+      height: 100%;
+      width: 100%;
+    }
+
+    /* 兜底：SDK 加载失败时的提示 */
+    .fallback{
+      height: 100%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color: rgba(255,255,255,.65);
+      font-size: 14px;
+      padding: 16px;
+      text-align: center;
+    }
+    .fallback b{ color: #fff; }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <header>
+      <div class="brand">
+        <img src="LOGO.jpg" alt="Maxdition Logo" />
+        <div>
+          <div class="name">MAXDITION</div>
+          <div class="tag">Embedded UI Host Page</div>
+        </div>
+      </div>
+
+      <div class="right">
+        <span><span class="dot"></span>Live</span>
+        <span id="uidView"></span>
+      </div>
+    </header>
+
+    <main>
+      <div class="shell">
+        <div id="app"></div>
+        <div id="fallback" class="fallback" style="display:none;">
+          SDK 加载失败或被浏览器拦截。<br/>
+          如果你是<strong>本地双击打开</strong>，建议改用<b>网页链接部署</b>方式，或用本地静态服务打开（http://）。
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // ✅ 生成/获取“每台电脑唯一”的用户ID（存本地浏览器）
+    function getOrCreateUserId() {
+      const key = "maxdition_user_id";
+      let id = localStorage.getItem(key);
+      if (!id) {
+        // 简单生成 UUID（够用）
+        id = (crypto && crypto.randomUUID) ? crypto.randomUUID() :
+          "uid_" + Math.random().toString(16).slice(2) + "_" + Date.now();
+        localStorage.setItem(key, id);
+      }
+      return id;
+    }
+
+    const userId = getOrCreateUserId();
+    document.getElementById("uidView").textContent = "UserID: " + userId;
+
+    // ====== Coze Web SDK Loader ======
+    (function () {
+      var webSdkScript = document.createElement('script');
+      webSdkScript.src = 'https://lf-cdn.coze.cn/obj/unpkg/flow-platform/builder-web-sdk/0.1.1-beta.1/dist/umd/index.js';
+      document.head.appendChild(webSdkScript);
+
+      webSdkScript.onload = function () {
+        // ⚠️ 注意：PAT 放前端会暴露。生产建议后端签发短期 token。
+
+        var TOKEN = window.MAXDITION_TOKEN || "sat_KTr5AZLCCzXJM3GqikidV8tncAcJZGPf0DbgsafvHNcPYyF734bcMZlofTsrVnLK";
+        var APP_ID = "7597379901507371048";
+
+        try {
+          new CozeWebSDK.AppWebSDK({
+            token: TOKEN,
+            appId: APP_ID,
+            container: "#app",
+            userInfo: {
+              id: userId,          // ✅ 每台电脑唯一
+              url: "",             // 可选：头像URL
+              nickname: "User"     // 可改成你想显示的名字
+            }
+          });
+        } catch (e) {
+          document.getElementById("fallback").style.display = "flex";
+        }
+      };
+
+      webSdkScript.onerror = function () {
+        document.getElementById("fallback").style.display = "flex";
+      };
+    })();
+  </script>
+</body>
+</html>
